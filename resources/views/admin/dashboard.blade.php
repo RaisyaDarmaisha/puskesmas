@@ -75,6 +75,7 @@
                                 <th>Tanggal</th>
                                 <th>Pasien</th>
                                 <th>Kategori</th>
+                                <th>Lokasi</th>
                                 <th>Status</th>
                                 <th>Aksi</th>
                             </tr>
@@ -85,6 +86,28 @@
                                 <td>{{ $pengaduan->created_at->format('d/m/Y') }}</td>
                                 <td>{{ $pengaduan->user->name }}</td>
                                 <td>{{ $pengaduan->kategori->nama }}</td>
+                                
+                                <td class="text-nowrap">
+                                    @php
+                                        // fallback: ambil dari chat session terakhir jika kolom pengaduan kosong
+                                        $lat = $pengaduan->latitude ?: optional($pengaduan->latestChatSession)->latitude;
+                                        $lng = $pengaduan->longitude ?: optional($pengaduan->latestChatSession)->longitude;
+                                    @endphp
+
+                                    @if($lat && $lng)
+                                        <a  href="https://www.google.com/maps?q={{ $lat }},{{ $lng }}"
+                                            target="_blank" rel="noopener"
+                                            class="btn btn-sm btn-light border"
+                                            title="Buka lokasi"
+                                            aria-label="Buka lokasi di Maps">
+                                            <i class="bi bi-geo-alt-fill text-danger"></i>
+                                        </a>
+                                        {{-- kalau mau emoji saja, ganti <i ...> di atas dengan: 📍 --}}
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                </td>
+
                                 <td>
                                     @if($pengaduan->status == 'pending')
                                     <span class="badge bg-warning">Pending</span>
@@ -102,7 +125,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="5" class="text-center py-4">
+                                <td colspan="6" class="text-center py-4">
                                     <div class="d-flex flex-column align-items-center">
                                         <i class="bi bi-inbox text-muted" style="font-size: 2rem;"></i>
                                         <p class="text-muted mt-2">Belum ada pengaduan.</p>

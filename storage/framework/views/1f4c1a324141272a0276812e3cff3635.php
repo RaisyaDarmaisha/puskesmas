@@ -119,7 +119,7 @@
                                 <th>Tanggal</th>
                                 <th>Pasien</th>
                                 <th>Kategori</th>
-                                <th>Isi Pengaduan</th>
+                                <th>Lokasi</th>
                                 <th>Status</th>
                                 <th>Aksi</th>
                             </tr>
@@ -127,29 +127,54 @@
                         <tbody>
                             <?php $__currentLoopData = $pengaduans; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $pengaduan): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                             <tr>
+                                
                                 <td><?php echo e($loop->iteration + $pengaduans->firstItem() - 1); ?></td>
+
+                                
                                 <td><?php echo e($pengaduan->created_at->format('d/m/Y')); ?></td>
+
+                                
                                 <td><?php echo e($pengaduan->user->name ?? ($pengaduan->chatSessions->first()->nama_pengadu ?? 'N/A')); ?></td>
+
+                                
                                 <td><?php echo e($pengaduan->kategori->nama); ?></td>
-                                <td><?php echo e(Str::limit($pengaduan->isi_keluhan, 50)); ?></td>
-                                <td>
-                                    <?php if($pengaduan->status == 'pending'): ?>
-                                    <span class="badge bg-warning text-dark">Pending</span>
-                                    <?php elseif($pengaduan->status == 'process'): ?>
-                                    <span class="badge bg-info text-dark">Diproses</span>
+
+                                <td class="text-center">
+                                    <?php
+                                        // pakai koordinat dari pengaduan; kalau kosong, fallback ke chat session terakhir
+                                        $lat = $pengaduan->latitude ?: optional($pengaduan->latestChatSession)->latitude;
+                                        $lng = $pengaduan->longitude ?: optional($pengaduan->latestChatSession)->longitude;
+                                    ?>
+
+                                    <?php if($lat && $lng): ?>
+                                        <a  href="https://www.google.com/maps?q=<?php echo e($lat); ?>,<?php echo e($lng); ?>"
+                                            target="_blank" rel="noopener"
+                                            class="btn btn-sm btn-light border"
+                                            title="Buka lokasi">
+                                            <i class="bi bi-geo-alt-fill text-danger"></i>
+                                        </a>
+                                        
                                     <?php else: ?>
-                                    <span class="badge bg-success">Selesai</span>
+                                        <span class="text-muted">-</span>
                                     <?php endif; ?>
                                 </td>
+
+                                
+                                <td>
+                                    <?php if($pengaduan->status == 'pending'): ?>
+                                        <span class="badge bg-warning text-dark">Pending</span>
+                                    <?php elseif($pengaduan->status == 'process'): ?>
+                                        <span class="badge bg-info text-dark">Diproses</span>
+                                    <?php else: ?>
+                                        <span class="badge bg-success">Selesai</span>
+                                    <?php endif; ?>
+                                </td>
+
+                                
                                 <td>
                                     <a href="<?php echo e(route('pengaduan.show', $pengaduan)); ?>" class="btn btn-sm btn-primary" title="Lihat Detail">
                                         <i class="bi bi-eye"></i>
                                     </a>
-                                     <?php if($pengaduan->chatSessions()->exists()): ?>
-                                        <a href="<?php echo e(route('chat.show', $pengaduan->chatSessions()->first()->id)); ?>" class="btn btn-sm btn-info" title="Lanjutkan Chat">
-                                            <i class="bi bi-chat-dots"></i>
-                                        </a>
-                                    <?php endif; ?>
                                 </td>
                             </tr>
                             <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
@@ -165,4 +190,4 @@
     </div>
 <?php endif; ?>
 <?php $__env->stopSection(); ?>
-<?php echo $__env->make('layouts.app', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\Users\Lenovo\Downloads\puskesmas-web\resources\views/pengaduan/index.blade.php ENDPATH**/ ?>
+<?php echo $__env->make('layouts.app', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\Users\Lenovo\OneDrive\Documents\2025\puskesmas-web\resources\views/pengaduan/index.blade.php ENDPATH**/ ?>

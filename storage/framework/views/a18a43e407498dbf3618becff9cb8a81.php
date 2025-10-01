@@ -1,6 +1,10 @@
 
 
 <?php $__env->startSection('content'); ?>
+<?php
+  $locked = empty($chatSession->latitude) || empty($chatSession->longitude);
+?>
+
 <div class="chat-page-container-v2">
     <div class="chat-header-v2 fixed-top">
         <div class="container-fluid h-100">
@@ -31,6 +35,11 @@
             </div>
         </div>
     </div>
+
+    
+    <?php if(!empty($chatSession->latitude) && !empty($chatSession->longitude)): ?>
+        <div id="mini-map" style="height: 220px;" class="mt-2 mx-3 rounded border"></div>
+    <?php endif; ?>
 
     <div class="chat-content-area-v2">
         <div class="chat-container-v2" id="chatContainer">
@@ -79,27 +88,35 @@
 
                             </div>
                         <?php endif; ?>
-                        <?php if($message->attachment): ?>
-                            <div class="message-attachment-v2 mb-2">
-                                <?php $attachmentExtension = strtolower(pathinfo($message->attachment, PATHINFO_EXTENSION)); ?>
-                                <?php if(in_array($attachmentExtension, ['jpg', 'jpeg', 'png', 'gif'])): ?>
-                                    <a href="<?php echo e(asset('storage/' . $message->attachment)); ?>" data-bs-toggle="modal" data-bs-target="#attachmentModal-<?php echo e($message->id); ?>">
-                                        <img src="<?php echo e(asset('storage/' . $message->attachment)); ?>" alt="Lampiran" class="img-fluid rounded" style="max-width: 220px; max-height:220px; cursor:pointer; border: 1px solid #eee;">
-                                    </a>
-                                    <div class="modal fade" id="attachmentModal-<?php echo e($message->id); ?>" tabindex="-1" aria-hidden="true">
-                                      <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
-                                        <div class="modal-header"><h5 class="modal-title">Lampiran</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-                                        <div class="modal-body text-center"><img src="<?php echo e(asset('storage/' . $message->attachment)); ?>" class="img-fluid rounded"></div>
-                                      </div></div>
-                                    </div>
-                                <?php else: ?>
-                                    <a href="<?php echo e(asset('storage/' . $message->attachment)); ?>" target="_blank" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center rounded-pill px-3 py-1">
-                                        <i class="bi bi-paperclip me-2"></i> <?php echo e(\Illuminate\Support\Str::limit(basename($message->attachment), 20)); ?>
+    <?php if($message->attachment): ?>
+    <div class="message-attachment-v2 mb-2">
+        <?php $attachmentExtension = strtolower(pathinfo($message->attachment, PATHINFO_EXTENSION)); ?>
+        <?php if(in_array($attachmentExtension, ['jpg', 'jpeg', 'png', 'gif'])): ?>
+            <a href="<?php echo e($message->attachment_url); ?>" data-bs-toggle="modal" data-bs-target="#attachmentModal-<?php echo e($message->id); ?>">
+                <img src="<?php echo e($message->attachment_url); ?>" alt="Lampiran" 
+                     class="img-fluid rounded" 
+                     style="max-width: 220px; max-height:220px; cursor:pointer; border: 1px solid #eee;">
+            </a>
+            <div class="modal fade" id="attachmentModal-<?php echo e($message->id); ?>" tabindex="-1" aria-hidden="true">
+              <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Lampiran</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <img src="<?php echo e($message->attachment_url); ?>" class="img-fluid rounded">
+                </div>
+              </div></div>
+            </div>
+        <?php else: ?>
+            <a href="<?php echo e($message->attachment_url); ?>" target="_blank" class="file-attachment-link">
+                📎 <?php echo e(basename($message->attachment)); ?>
 
-                                    </a>
-                                <?php endif; ?>
-                            </div>
-                        <?php endif; ?>
+            </a>
+        <?php endif; ?>
+    </div>
+<?php endif; ?>
+
                         <div class="message-text-v2"><?php echo nl2br($message->message); ?></div>
                         <div class="message-time-v2 mt-1"><?php echo e($message->created_at->format('H:i')); ?></div>
                     </div>
@@ -145,6 +162,23 @@
             <?php endif; ?>
         </div>
     </div>
+
+
+    <?php if($locked): ?>
+        <div id="location-gate"
+             class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center"
+             style="background: rgba(255,255,255,.96); z-index: 2000;">
+            <div class="text-center p-4 border rounded bg-white" style="max-width:420px;">
+                <h5 class="mb-2">Izinkan Akses Lokasi</h5>
+                <p class="text-muted mb-3">
+                    Kami perlu lokasi Anda untuk memproses pengaduan. Klik tombol di bawah lalu pilih <b>Allow/Izinkan</b>.
+                </p>
+                <div id="gate-alert" class="alert alert-danger d-none mb-3"></div>
+                <button id="btn-enable-location" class="btn btn-primary w-100 mb-2">Izinkan Lokasi</button>
+                <button id="btn-retry" class="btn btn-outline-secondary w-100 d-none">Coba Lagi</button>
+            </div>
+        </div>
+    <?php endif; ?>
 </div>
 
 <style>
@@ -162,7 +196,7 @@
         --chat-time-color: #8696a0;
         --chat-sender-name-color: var(--primary-color, #0056b3);
         --chat-border-color: #e0e5eb;
-    }
+}
 
     .chat-page-container-v2 {
         background-color: var(--chat-premium-bg);
@@ -330,10 +364,32 @@
     .btn-input-action-v2.btn-send-v2 { color: var(--chat-bubble-sent-bg); }
     .btn-input-action-v2.btn-send-v2:hover { color: var(--primary-color); }
 
+    .file-attachment-link {
+        display: inline-block;
+        max-width: 250px;          /* batas lebar nama */
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;   /* potong jadi ... */
+        background-color: #fff;
+        border: 1px solid #ddd;
+        padding: 6px 12px;
+        border-radius: 20px;
+        color: #212529;
+        font-weight: 500;
+        font-size: 0.9rem;
+        text-decoration: none;
+    }
+    .file-attachment-link:hover {
+        background-color: #f8f9fa;
+        color: #0d6efd;
+    }
 </style>
 <?php $__env->stopSection(); ?>
 
 <?php $__env->startPush('scripts'); ?>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         const chatContainer = document.getElementById('chatContainer');
@@ -370,8 +426,8 @@
             messageInput.addEventListener('keydown', function(event) {
                 if (event.key === 'Enter' && !event.shiftKey) {
                     event.preventDefault();
-                    if (sendMessageForm && (messageInput.value.trim() !== '' || fileInput.files.length > 0) ) {
-                        sendMessageForm.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+                    if (messageInput.value.trim() !== '' || fileInput.files.length > 0) {
+                        sendMessageForm.submit();
                     }
                 }
             });
@@ -404,124 +460,128 @@
                 filePreviewContainer.classList.add('d-none');
             });
         }
-        
-        function markMessagesAsReadAndRequestGlobalUpdate() {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-            fetch("<?php echo e(route('chat.mark-read', $chatSession->id)); ?>", {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken }
-            })
-            .then(response => response.ok ? response.json() : response.text().then(text => Promise.reject(new Error(text || 'Mark as read failed'))))
-            .then(data => {
-                if (data.success) {
-                    console.log('Pesan ditandai dibaca (chat/show V2). Meminta update count global.');
+
+        // ===== Tandai pesan terbaca + broadcast perubahan count =====
+    (function markMessagesAsReadAndRequestGlobalUpdate(){
+        const csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+        fetch("<?php echo e(route('chat.mark-read', $chatSession->id)); ?>", {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf }
+        }).then(r => r.ok ? r.json() : Promise.reject()).then(data=>{
+            if (data.success) document.dispatchEvent(new CustomEvent('requestUnreadCountUpdate'));
+        }).catch(()=>{});
+    })();
+
+    // ===== Pusher (optional, guard kalau lib belum ada) =====
+    const pusherAppKey = '<?php echo e(env("PUSHER_APP_KEY")); ?>';
+    const pusherAppCluster = '<?php echo e(env("PUSHER_APP_CLUSTER")); ?>';
+    const currentUserId = <?php echo e(auth()->id()); ?>;
+    const chatSessionId = <?php echo e($chatSession->id); ?>;
+    const authUserIsAdminGlobal = <?php echo e(auth()->user()->isAdmin() ? 'true' : 'false'); ?>;
+    const chatPartnerUserIdGlobal = <?php echo e($chatSession->user_id); ?>;
+
+    if (window.Pusher && pusherAppKey && pusherAppCluster) {
+        const pusher = new Pusher(pusherAppKey, { cluster: pusherAppCluster, encrypted: true });
+        const channelToListenTo = authUserIsAdminGlobal ? `chat.${chatPartnerUserIdGlobal}` : `chat.${currentUserId}`;
+        const ch = pusher.subscribe(channelToListenTo);
+
+        ch.bind('App\\Events\\NewChatMessage', function(data) {
+            if (data.chat_session_id == chatSessionId) {
+                let wrapperClass = 'received', bubbleClass = 'chat-message-received-v2';
+                const senderId = data.sender_id || null;
+                if (senderId === currentUserId) { wrapperClass='sent'; bubbleClass='chat-message-sent-v2'; }
+                else if (data.sender_type === 'system') { wrapperClass='received'; bubbleClass='chat-message-system-v2'; }
+                appendMessageToChatUI(data, wrapperClass, bubbleClass);
+                if (senderId !== currentUserId && data.sender_type !== 'system') {
                     document.dispatchEvent(new CustomEvent('requestUnreadCountUpdate'));
-                } else {
-                    console.error('Gagal menandai pesan sebagai dibaca (chat/show V2): server merespon success false.');
                 }
-            })
-            .catch(error => console.error('Error saat menandai pesan sebagai dibaca (chat/show V2):', error));
-        }
-        markMessagesAsReadAndRequestGlobalUpdate();
-
-        const pusherAppKey = '<?php echo e(env("PUSHER_APP_KEY")); ?>';
-        const pusherAppCluster = '<?php echo e(env("PUSHER_APP_CLUSTER")); ?>';
-        const currentUserId = <?php echo e(auth()->id()); ?>;
-        const chatSessionId = <?php echo e($chatSession->id); ?>;
-        const authUserIsAdminGlobal = <?php echo e(auth()->user()->isAdmin() ? 'true' : 'false'); ?>;
-        const chatPartnerUserIdGlobal = <?php echo e($chatSession->user_id); ?>;
-
-        if (pusherAppKey && pusherAppCluster) {
-            const pusher = new Pusher(pusherAppKey, { cluster: pusherAppCluster, encrypted: true });
-            const channelToListenTo = authUserIsAdminGlobal ? `chat.${chatPartnerUserIdGlobal}` : `chat.${currentUserId}`;
-            const activeChatPusherChannel = pusher.subscribe(channelToListenTo);
-
-            activeChatPusherChannel.bind('App\\Events\\NewChatMessage', function(data) {
-                console.log('Pusher (chat/show V2): NewChatMessage received:', data);
-                if (data.chat_session_id == chatSessionId) {
-                    let wrapperClass = 'received';
-                    let bubbleClass = 'chat-message-received-v2';
-                    const senderId = data.sender_id || null;
-
-                    if (senderId === currentUserId) {
-                        wrapperClass = 'sent';
-                        bubbleClass = 'chat-message-sent-v2';
-                    } else if (data.sender_type === 'system') {
-                        wrapperClass = 'received'; 
-                        bubbleClass = 'chat-message-system-v2';
-                    } else if (data.sender_type === 'admin' && !authUserIsAdminGlobal) { 
-                         wrapperClass = 'received';
-                         bubbleClass = 'chat-message-received-v2';
-                    } else if (data.sender_type === 'user' && authUserIsAdminGlobal) { 
-                         wrapperClass = 'received';
-                         bubbleClass = 'chat-message-received-v2';
-                    }
-                    
-                    appendMessageToChatUI(data, wrapperClass, bubbleClass);
-
-                    if (senderId !== currentUserId && data.sender_type !== 'system') {
-                         markMessagesAsReadAndRequestGlobalUpdate();
-                    }
-                }
-            });
-            activeChatPusherChannel.bind('pusher:subscription_succeeded', () => console.log(`Subscribed to ${activeChatPusherChannel.name} (v2).`));
-            activeChatPusherChannel.bind('pusher:subscription_error', status => console.error(`Subscription error for ${activeChatPusherChannel.name} (v2): ${status}`));
-        }
-
-        function appendMessageToChatUI(data, wrapperClass, bubbleClass) {
-    if (!chatContainer) return;
-
-    const messageWrapper = document.createElement('div');
-    messageWrapper.classList.add('chat-message-wrapper-v2', wrapperClass);
-
-    const messageBubble = document.createElement('div');
-    messageBubble.classList.add('chat-message-bubble-v2', bubbleClass);
-
-    let senderNameHTML = '';
-    if (wrapperClass === 'received' && data.sender_type !== 'system' && data.sender_name) {
-        senderNameHTML = `<div class="message-sender-name-v2">${escapeHtml(data.sender_name)}</div>`;
-    } else if (data.sender_type === 'system') {
-        senderNameHTML = `<div class="message-sender-name-v2">Chatbot Puskesmas</div>`;
-    }
-
-    // ✅ FIXED: hanya pesan dari system boleh pakai HTML
-    let messageTextHTML = '';
-    if (data.sender_type === 'system') {
-        messageTextHTML = nl2br(data.message); // biarkan HTML aktif
-    } else {
-        messageTextHTML = nl2br(escapeHtml(data.message));
-    }
-
-    messageBubble.innerHTML = `
-        ${senderNameHTML}
-        <div class="message-text-v2">${messageTextHTML}</div>
-        <div class="message-time-v2 mt-1">${formatTime(new Date(data.created_at))}</div>`;
-
-    messageWrapper.appendChild(messageBubble);
-    chatContainer.appendChild(messageWrapper);
-    scrollToBottom();
-}
-
-
-        function formatTime(date) { return `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`; }
-        function escapeHtml(unsafe) { return unsafe === null || unsafe === undefined ? '' : unsafe.toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");}
-        function nl2br(str) { return typeof str === 'undefined' || str === null ? '' : str.replace(/(?:\r\n|\r|\n)/g, '<br>');}
-    });
-    
-    document.addEventListener('DOMContentLoaded', function () {
-    const messageInput = document.getElementById('messageInput');
-    const sendMessageForm = document.getElementById('sendMessageForm');
-
-    messageInput.addEventListener('keydown', function (event) {
-        if (event.key === 'Enter' && !event.shiftKey) {
-            event.preventDefault(); // Hindari baris baru
-            if (messageInput.value.trim() !== '') {
-                sendMessageForm.submit(); // Kirim form
-                
             }
+        });
+    }
+
+    function appendMessageToChatUI(data, wrapperClass, bubbleClass) {
+        if (!chatContainer) return;
+        const wrap = document.createElement('div');
+        wrap.classList.add('chat-message-wrapper-v2', wrapperClass);
+
+        const bubble = document.createElement('div');
+        bubble.classList.add('chat-message-bubble-v2', bubbleClass);
+
+        let senderNameHTML = '';
+        if (wrapperClass === 'received' && data.sender_type !== 'system' && data.sender_name) {
+            senderNameHTML = `<div class="message-sender-name-v2">${escapeHtml(data.sender_name)}</div>`;
+        } else if (data.sender_type === 'system') {
+            senderNameHTML = `<div class="message-sender-name-v2">Chatbot Puskesmas</div>`;
+        }
+
+        // escape konten
+        const messageTextHTML = nl2br(escapeHtml(data.message));
+
+        bubble.innerHTML = `${senderNameHTML}
+            <div class="message-text-v2">${messageTextHTML}</div>
+            <div class="message-time-v2 mt-1">${formatTime(new Date(data.created_at))}</div>`;
+
+        wrap.appendChild(bubble);
+        chatContainer.appendChild(wrap);
+        scrollToBottom();
+    }
+    function formatTime(d){ return `${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`; }
+    function escapeHtml(s){ return (s==null)?'':s.toString().replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;"); }
+    function nl2br(s){ return (s==null)?'':s.replace(/(?:\r\n|\r|\n)/g,'<br>'); }
+
+        // ===== Mini Map =====
+        const hasLocation = <?php echo e(($chatSession->latitude && $chatSession->longitude) ? 'true' : 'false'); ?>;
+        if (hasLocation && document.getElementById('mini-map')){
+            const map = L.map('mini-map').setView([<?php echo e($chatSession->latitude ?? 0); ?>, <?php echo e($chatSession->longitude ?? 0); ?>], 16);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
+            L.marker([<?php echo e($chatSession->latitude ?? 0); ?>, <?php echo e($chatSession->longitude ?? 0); ?>]).addTo(map);
+        }
+
+        // ===== Gate Lokasi =====
+        const gate = document.getElementById('location-gate');
+        if (gate){
+            const btn = document.getElementById('btn-enable-location');
+            const retryBtn = document.getElementById('btn-retry');
+            const alertBox = document.getElementById('gate-alert');
+            const saveUrl = "<?php echo e(route('chat.session.save-location', $chatSession->id)); ?>";
+            const token = "<?php echo e(csrf_token()); ?>";
+
+            function showError(msg){
+                alertBox.textContent = msg;
+                alertBox.classList.remove('d-none');
+                retryBtn.classList.remove('d-none');
+            }
+
+            btn.addEventListener('click', function(){
+                if (!navigator.geolocation){ showError('Browser Anda tidak mendukung geolokasi.'); return; }
+                navigator.geolocation.getCurrentPosition(async (pos)=>{
+                    try{
+                        const body = new URLSearchParams();
+                        body.append('_token', token);
+                        body.append('latitude',  pos.coords.latitude);
+                        body.append('longitude', pos.coords.longitude);
+
+                        const res = await fetch(saveUrl, { method:'POST', headers:{'Accept':'application/json'}, body });
+                        if (!res.ok){ showError('Gagal menyimpan lokasi di server. Coba lagi.'); return; }
+
+                        gate.remove();
+                        location.reload();
+                    }catch(e){
+                        showError('Terjadi kesalahan jaringan. Coba lagi.');
+                    }
+                }, (err)=>{
+                    if (err.code === err.PERMISSION_DENIED){
+                        showError('Akses lokasi ditolak. Aktifkan izin lokasi pada browser, lalu klik "Coba Lagi".');
+                    } else {
+                        showError('Tidak bisa mendapatkan lokasi (' + err.message + ').');
+                    }
+                }, { enableHighAccuracy:true, timeout:10000 });
+            });
+
+            retryBtn.addEventListener('click', ()=>location.reload());
         }
     });
-});
 </script>
+
 <?php $__env->stopPush(); ?>
-<?php echo $__env->make('layouts.app', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\Users\Lenovo\Downloads\puskesmas-web\resources\views/chat/show.blade.php ENDPATH**/ ?>
+<?php echo $__env->make('layouts.app', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\Users\Lenovo\OneDrive\Documents\2025\puskesmas-web\resources\views/chat/show.blade.php ENDPATH**/ ?>

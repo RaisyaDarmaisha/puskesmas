@@ -87,17 +87,30 @@ class ChatbotController extends Controller
         if ($user->isPasien() && $chatSession->user_id != $user->id) {
             abort(403, 'Unauthorized action.');
         }
+        // ⛔️ ADD THIS: Wajib punya lokasi sebelum lanjut
+        if (empty($chatSession->latitude) || empty($chatSession->longitude)) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'Izinkan akses lokasi untuk melanjutkan pengaduan.'
+                ], 403);
+            }
+            return back()->withErrors([
+                'message' => 'Izinkan akses lokasi untuk melanjutkan pengaduan.'
+            ]);
+        }
 
         $messageText = $request->input('message');
         $fileUploaded = $request->hasFile('bukti') && $request->file('bukti')->isValid();
         $createdMessageModel = null;
 
+    // 🔹 Jika ada file → langsung simpan, teks opsional
         if ($fileUploaded) {
             $buktiPath = $request->file('bukti')->store('bukti_pengaduan', 'public');
-            $chatMessageContent = '[File Terlampir]';
-            if (!empty(trim((string)$messageText))) {
-                $chatMessageContent = trim((string)$messageText) . "\n" . $chatMessageContent;
-            }
+            $chatMessageContent = !empty(trim((string)$messageText))
+                ? trim((string)$messageText)
+                : '';
+        
             $createdMessageModel = ChatMessage::create([
                 'chat_session_id' => $sessionId,
                 'sender_type' => $user->isPasien() ? 'user' : 'admin',
@@ -105,28 +118,57 @@ class ChatbotController extends Controller
                 'attachment' => $buktiPath,
                 'is_read' => false
             ]);
-        } elseif (!empty(trim((string)$messageText))) {
+        } 
+        // 🔹 Jika tidak ada file
+        elseif (!empty(trim((string)$messageText))) {
+            $msg = strtolower(trim((string)$messageText));
+
+            if ($chatSession->status_pengaduan === 'bukti') {
+                // Step bukti tanpa file → harus ketik "lanjut"
+                if ($msg === 'lanjut') {
+                    $createdMessageModel = ChatMessage::create([
+                        'chat_session_id' => $sessionId,
+                        'sender_type' => $user->isPasien() ? 'user' : 'admin',
+                        'message' => 'Lanjut',
+                        'is_read' => false
+                ]);
+            } else {
+                return back()->withErrors([
+                    'message' => 'Jika tidak ada bukti, ketik "Lanjut".'
+                ])->withInput();
+            }
+        } else {
+            // Step lain → bebas teks
             $createdMessageModel = ChatMessage::create([
                 'chat_session_id' => $sessionId,
                 'sender_type' => $user->isPasien() ? 'user' : 'admin',
                 'message' => trim((string)$messageText),
                 'is_read' => false
             ]);
-        } else {
-            return back()->withErrors(['message' => 'Pesan atau unggahan file tidak boleh kosong.'])->withInput();
         }
-
-        if ($createdMessageModel) {
-            if ($user->isPasien()) {
-                $this->processChatbotResponse($chatSession, $createdMessageModel);
-            } elseif ($user->isAdmin()) {
-                ChatMessage::where('chat_session_id', $sessionId)->where('sender_type', 'user')->where('is_read', false)->update(['is_read' => true]);
-                event(new NewChatMessage($createdMessageModel));
-            }
-        }
-
-        return back();
+    } 
+    else {
+        return back()->withErrors([
+            'message' => 'Pesan atau unggahan file tidak boleh kosong.'
+        ])->withInput();
     }
+
+    // 🔹 Lanjut ke chatbot / event
+    if ($createdMessageModel) {
+        if ($user->isPasien()) {
+            $this->processChatbotResponse($chatSession, $createdMessageModel);
+        } elseif ($user->isAdmin()) {
+            ChatMessage::where('chat_session_id', $sessionId)
+                ->where('sender_type', 'user')
+                ->where('is_read', false)
+                ->update(['is_read' => true]);
+
+            event(new NewChatMessage($createdMessageModel));
+        }
+    }
+
+    return back();
+}
 
     private function processChatbotResponse(ChatSession $chatSession, ChatMessage $userMessage)
     {
@@ -241,7 +283,9 @@ class ChatbotController extends Controller
                 'isi_keluhan' => $keluhan,
                 'status' => 'pending',
                 'bukti' => $chatSession->bukti_path,
-                'tanggal_kunjungan' => $chatSession->tanggal_kunjungan
+                'tanggal_kunjungan' => $chatSession->tanggal_kunjungan,
+                'latitude'  => $chatSession->latitude, 
+                'longitude' => $chatSession->longitude,  
             ]);
             $chatSession->pengaduan_id = $pengaduan->id;
             $chatSession->save();
@@ -285,5 +329,25 @@ class ChatbotController extends Controller
             })->where('sender_type', '!=', 'user')->where('is_read', false)->count();
         }
         return response()->json(['count' => $count]);
+    }
+
+    public function saveLocation(Request $request, ChatSession $session)
+    {
+        // pastikan hanya pemilik sesi atau admin
+        if (auth()->id() !== $session->user_id && !auth()->user()->isAdmin()) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'latitude'  => ['required','numeric','between:-90,90'],
+            'longitude' => ['required','numeric','between:-180,180'],
+        ]);
+
+        $session->update([
+            'latitude' => round($validated['latitude'], 7),
+            'longitude' => round($validated['longitude'], 7),
+        ]);
+
+        return response()->json(['ok' => true]);
     }
 }

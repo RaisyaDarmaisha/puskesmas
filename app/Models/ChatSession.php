@@ -19,6 +19,14 @@ class ChatSession extends Model
         'bukti_path',
         'status',
         'status_pengaduan',
+        'latitude', 
+        'longitude',
+    ];
+
+    protected $casts = [
+        'tanggal_kunjungan' => 'date',
+        'latitude' => 'decimal:7',
+        'longitude' => 'decimal:7',
     ];
 
     public function user()
@@ -34,6 +42,14 @@ class ChatSession extends Model
     public function pengaduan()
     {
         return $this->belongsTo(Pengaduan::class);
+    }
+
+    public function getLokasiLabelAttribute(): string
+    {
+        if ($this->latitude && $this->longitude) {
+            return $this->latitude . ', ' . $this->longitude;
+        }
+        return '-';
     }
 
     public function messages()

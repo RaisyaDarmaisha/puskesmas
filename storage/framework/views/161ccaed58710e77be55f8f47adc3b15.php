@@ -75,6 +75,7 @@
                                 <th>Tanggal</th>
                                 <th>Pasien</th>
                                 <th>Kategori</th>
+                                <th>Lokasi</th>
                                 <th>Status</th>
                                 <th>Aksi</th>
                             </tr>
@@ -85,6 +86,28 @@
                                 <td><?php echo e($pengaduan->created_at->format('d/m/Y')); ?></td>
                                 <td><?php echo e($pengaduan->user->name); ?></td>
                                 <td><?php echo e($pengaduan->kategori->nama); ?></td>
+                                
+                                <td class="text-nowrap">
+                                    <?php
+                                        // fallback: ambil dari chat session terakhir jika kolom pengaduan kosong
+                                        $lat = $pengaduan->latitude ?: optional($pengaduan->latestChatSession)->latitude;
+                                        $lng = $pengaduan->longitude ?: optional($pengaduan->latestChatSession)->longitude;
+                                    ?>
+
+                                    <?php if($lat && $lng): ?>
+                                        <a  href="https://www.google.com/maps?q=<?php echo e($lat); ?>,<?php echo e($lng); ?>"
+                                            target="_blank" rel="noopener"
+                                            class="btn btn-sm btn-light border"
+                                            title="Buka lokasi"
+                                            aria-label="Buka lokasi di Maps">
+                                            <i class="bi bi-geo-alt-fill text-danger"></i>
+                                        </a>
+                                        
+                                    <?php else: ?>
+                                        <span class="text-muted">-</span>
+                                    <?php endif; ?>
+                                </td>
+
                                 <td>
                                     <?php if($pengaduan->status == 'pending'): ?>
                                     <span class="badge bg-warning">Pending</span>
@@ -102,7 +125,7 @@
                             </tr>
                             <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
                             <tr>
-                                <td colspan="5" class="text-center py-4">
+                                <td colspan="6" class="text-center py-4">
                                     <div class="d-flex flex-column align-items-center">
                                         <i class="bi bi-inbox text-muted" style="font-size: 2rem;"></i>
                                         <p class="text-muted mt-2">Belum ada pengaduan.</p>
@@ -320,4 +343,4 @@
     });
 </script>
 <?php $__env->stopSection(); ?>
-<?php echo $__env->make('layouts.app', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\Users\Lenovo\Downloads\puskesmas-web\resources\views/admin/dashboard.blade.php ENDPATH**/ ?>
+<?php echo $__env->make('layouts.app', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\Users\Lenovo\OneDrive\Documents\2025\puskesmas-web\resources\views/admin/dashboard.blade.php ENDPATH**/ ?>

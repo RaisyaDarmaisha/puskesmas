@@ -382,4 +382,4 @@
         });
     </script>
 </body>
-</html><?php /**PATH C:\Users\Lenovo\Downloads\puskesmas-web\resources\views/welcome.blade.php ENDPATH**/ ?>
+</html><?php /**PATH C:\Users\Lenovo\OneDrive\Documents\2025\puskesmas-web\resources\views/welcome.blade.php ENDPATH**/ ?>

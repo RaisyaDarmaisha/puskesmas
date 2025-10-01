@@ -117,7 +117,7 @@
                                 <th>Tanggal</th>
                                 <th>Pasien</th>
                                 <th>Kategori</th>
-                                <th>Isi Pengaduan</th>
+                                <th>Lokasi</th>
                                 <th>Status</th>
                                 <th>Aksi</th>
                             </tr>
@@ -125,29 +125,54 @@
                         <tbody>
                             @foreach($pengaduans as $pengaduan)
                             <tr>
+                                {{-- # --}}
                                 <td>{{ $loop->iteration + $pengaduans->firstItem() - 1 }}</td>
+
+                                {{-- Tanggal --}}
                                 <td>{{ $pengaduan->created_at->format('d/m/Y') }}</td>
+
+                                {{-- Pasien --}}
                                 <td>{{ $pengaduan->user->name ?? ($pengaduan->chatSessions->first()->nama_pengadu ?? 'N/A') }}</td>
+
+                                {{-- Kategori --}}
                                 <td>{{ $pengaduan->kategori->nama }}</td>
-                                <td>{{ Str::limit($pengaduan->isi_keluhan, 50) }}</td>
-                                <td>
-                                    @if($pengaduan->status == 'pending')
-                                    <span class="badge bg-warning text-dark">Pending</span>
-                                    @elseif($pengaduan->status == 'process')
-                                    <span class="badge bg-info text-dark">Diproses</span>
+
+                                <td class="text-center">
+                                    @php
+                                        // pakai koordinat dari pengaduan; kalau kosong, fallback ke chat session terakhir
+                                        $lat = $pengaduan->latitude ?: optional($pengaduan->latestChatSession)->latitude;
+                                        $lng = $pengaduan->longitude ?: optional($pengaduan->latestChatSession)->longitude;
+                                    @endphp
+
+                                    @if($lat && $lng)
+                                        <a  href="https://www.google.com/maps?q={{ $lat }},{{ $lng }}"
+                                            target="_blank" rel="noopener"
+                                            class="btn btn-sm btn-light border"
+                                            title="Buka lokasi">
+                                            <i class="bi bi-geo-alt-fill text-danger"></i>
+                                        </a>
+                                        {{-- kalau mau emoji saja, bisa ganti ikon di atas jadi: 📍 --}}
                                     @else
-                                    <span class="badge bg-success">Selesai</span>
+                                        <span class="text-muted">-</span>
                                     @endif
                                 </td>
+
+                                {{-- Status --}}
+                                <td>
+                                    @if($pengaduan->status == 'pending')
+                                        <span class="badge bg-warning text-dark">Pending</span>
+                                    @elseif($pengaduan->status == 'process')
+                                        <span class="badge bg-info text-dark">Diproses</span>
+                                    @else
+                                        <span class="badge bg-success">Selesai</span>
+                                    @endif
+                                </td>
+
+                                {{-- Aksi --}}
                                 <td>
                                     <a href="{{ route('pengaduan.show', $pengaduan) }}" class="btn btn-sm btn-primary" title="Lihat Detail">
                                         <i class="bi bi-eye"></i>
                                     </a>
-                                     @if($pengaduan->chatSessions()->exists())
-                                        <a href="{{ route('chat.show', $pengaduan->chatSessions()->first()->id) }}" class="btn btn-sm btn-info" title="Lanjutkan Chat">
-                                            <i class="bi bi-chat-dots"></i>
-                                        </a>
-                                    @endif
                                 </td>
                             </tr>
                             @endforeach

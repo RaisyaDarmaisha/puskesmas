@@ -21,4 +21,10 @@ class ChatMessage extends Model
     {
         return $this->belongsTo(ChatSession::class);
     }
+
+    public function getAttachmentUrlAttribute()
+    {
+        return $this->attachment ? \Storage::url($this->attachment) : null;
+    }
+
 }

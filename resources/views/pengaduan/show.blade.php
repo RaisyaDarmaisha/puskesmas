@@ -28,6 +28,42 @@
                     <div class="col-md-4 fw-bold">Kategori</div>
                     <div class="col-md-8">{{ $pengaduan->kategori->nama }}</div>
                 </div>
+                {{-- PETA LOKASI PENGADUAN (Leaflet) --}}
+                @if($pengaduan->latitude && $pengaduan->longitude)
+                    <div class="row mb-3">
+                        <div class="col-md-4 fw-bold">Lokasi</div>
+                        <div class="col-md-8">
+                            <div class="mb-2">
+                                <a href="https://maps.google.com/?q={{ $pengaduan->latitude }},{{ $pengaduan->longitude }}"
+                                    target="_blank" rel="noopener">
+                                        {{ rtrim(rtrim(number_format($pengaduan->latitude, 7, '.', ''), '0'), '.') }},
+                                        {{ rtrim(rtrim(number_format($pengaduan->longitude, 7, '.', ''), '0'), '.') }}
+                                </a>
+                            </div>
+                            <div id="map-detail" style="height: 380px;" class="rounded border"></div>
+                        </div>
+                    </div>
+
+                    @push('scripts')
+                    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+                    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+                    <script>
+                        document.addEventListener('DOMContentLoaded', function () {
+                            const lat = {{ $pengaduan->latitude }};
+                            const lng = {{ $pengaduan->longitude }};
+                            const map = L.map('map-detail').setView([lat, lng], 16);
+                            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                                maxZoom: 19,
+                                attribution: '© OpenStreetMap'
+                            }).addTo(map);
+                            L.marker([lat, lng]).addTo(map);
+                            // Perbaikan render jika peta ada di dalam card/tab
+                            setTimeout(() => { map.invalidateSize(); }, 150);
+                        });
+                    </script>
+                @endpush
+            @endif
+
                 @if(auth()->user()->isAdmin())
                 <div class="row mb-3">
                     <div class="col-md-4 fw-bold">Pasien</div>

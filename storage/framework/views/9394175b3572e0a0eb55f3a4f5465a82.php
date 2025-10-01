@@ -29,6 +29,43 @@
                     <div class="col-md-4 fw-bold">Kategori</div>
                     <div class="col-md-8"><?php echo e($pengaduan->kategori->nama); ?></div>
                 </div>
+                
+                <?php if($pengaduan->latitude && $pengaduan->longitude): ?>
+                    <div class="row mb-3">
+                        <div class="col-md-4 fw-bold">Lokasi</div>
+                        <div class="col-md-8">
+                            <div class="mb-2">
+                                <a href="https://maps.google.com/?q=<?php echo e($pengaduan->latitude); ?>,<?php echo e($pengaduan->longitude); ?>"
+                                    target="_blank" rel="noopener">
+                                        <?php echo e(rtrim(rtrim(number_format($pengaduan->latitude, 7, '.', ''), '0'), '.')); ?>,
+                                        <?php echo e(rtrim(rtrim(number_format($pengaduan->longitude, 7, '.', ''), '0'), '.')); ?>
+
+                                </a>
+                            </div>
+                            <div id="map-detail" style="height: 380px;" class="rounded border"></div>
+                        </div>
+                    </div>
+
+                    <?php $__env->startPush('scripts'); ?>
+                    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+                    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+                    <script>
+                        document.addEventListener('DOMContentLoaded', function () {
+                            const lat = <?php echo e($pengaduan->latitude); ?>;
+                            const lng = <?php echo e($pengaduan->longitude); ?>;
+                            const map = L.map('map-detail').setView([lat, lng], 16);
+                            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                                maxZoom: 19,
+                                attribution: '© OpenStreetMap'
+                            }).addTo(map);
+                            L.marker([lat, lng]).addTo(map);
+                            // Perbaikan render jika peta ada di dalam card/tab
+                            setTimeout(() => { map.invalidateSize(); }, 150);
+                        });
+                    </script>
+                <?php $__env->stopPush(); ?>
+            <?php endif; ?>
+
                 <?php if(auth()->user()->isAdmin()): ?>
                 <div class="row mb-3">
                     <div class="col-md-4 fw-bold">Pasien</div>
@@ -268,4 +305,4 @@
     }
 </style>
 <?php $__env->stopSection(); ?>
-<?php echo $__env->make('layouts.app', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\Users\Lenovo\Downloads\puskesmas-web\resources\views/pengaduan/show.blade.php ENDPATH**/ ?>
+<?php echo $__env->make('layouts.app', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\Users\Lenovo\OneDrive\Documents\2025\puskesmas-web\resources\views/pengaduan/show.blade.php ENDPATH**/ ?>

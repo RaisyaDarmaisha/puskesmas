@@ -18,7 +18,7 @@ class DashboardController extends Controller
         $process_pengaduan = Pengaduan::where('status', 'process')->count();
         $resolved_pengaduan = Pengaduan::where('status', 'resolved')->count();
         $total_users = User::where('role', 'pasien')->count();
-        $latest_pengaduans = Pengaduan::with(['user', 'kategori'])->latest()->take(5)->get();
+        $latest_pengaduans = Pengaduan::with(['user', 'kategori', 'latestChatSession'])->latest()->take(5)->get();
 
         $active_chats = ChatSession::where('status', 'aktif')->count();
 
